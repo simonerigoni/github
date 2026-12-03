@@ -27,6 +27,12 @@ on:
           (for example GHSA-xxxx or CVE-2024-xxxx).
         type: string
         default: ""
+      django-secret-key:
+        description: >
+          Optional Django SECRET_KEY for pytest. Test-only dummy; do not pass a
+          production key. Empty by default so callers that omit it are unchanged.
+        type: string
+        default: ""
     secrets:
       QUANDL_API_KEY:
         description: Optional API key exposed to the test step (data_dashboard_project)
@@ -93,6 +99,7 @@ jobs:
         if: ${{ !cancelled() && steps.sync.outcome == 'success' && inputs.pytest }}
         env:
           QUANDL_API_KEY: ${{ secrets.QUANDL_API_KEY }}
+          DJANGO_SECRET_KEY: ${{ inputs.django-secret-key }}
           PYTEST_ARGS: ${{ inputs.pytest-args }}
         run: |
           # Split caller-provided pytest args on whitespace (default: -v --durations=0).
