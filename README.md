@@ -79,6 +79,7 @@ Inputs (all optional):
 | `pytest-args` | string | `-v --durations=0` | Extra pytest arguments |
 | `pip-audit` | boolean | `true` | Audit locked dependencies with pip-audit |
 | `pip-audit-ignore` | string | `""` | Space- or comma-separated vulnerability IDs to ignore (for example `GHSA-xxxx` or `CVE-2024-xxxx`) |
+| `django-secret-key` | string | `""` | Optional Django `SECRET_KEY` for pytest (test-only dummy; do not pass a production key) |
 
 Secrets (optional): `QUANDL_API_KEY` is exposed to the pytest step. Pass it with
 `secrets: { QUANDL_API_KEY: ${{ secrets.QUANDL_API_KEY }} }` (or `secrets: inherit`).
@@ -93,6 +94,7 @@ jobs:
       pyright: false
       pytest-args: "-v tests"
       pip-audit-ignore: "GHSA-xxxx"
+      django-secret-key: django-insecure-ci-only
     secrets:
       QUANDL_API_KEY: ${{ secrets.QUANDL_API_KEY }}
 ```
@@ -128,7 +130,8 @@ Callers pin a commit SHA with a version comment (currently
 `@b40071710b2343ed80815f6ddefce8d1e32c9718 # v1.3`). Renovate keeps that pin
 and comment current. `@v1` also works and now points at `v1.3`. After a
 compatible change, cut a new `v1.x` tag and move `v1` there (or cut `v2`
-for breaking changes).
+for breaking changes). This `django-secret-key` input will be tagged `v1.4`
+after merge.
 
 ## Workflow lint
 
