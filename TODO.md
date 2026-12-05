@@ -8,7 +8,7 @@ Overview of the status of the tasks of this project.
 
 ### To do
 
-- [ ] None
+- [ ] Tag `v1.5` after the reusable `cd.yml` workflow is merged, then switch Pages repos to it
 
 ### In Progress
 
@@ -21,3 +21,4 @@ Overview of the status of the tasks of this project.
 - [x] Pilot on convert_images_to_pdf
 - [x] Roll out the shared CI workflow and Renovate preset to all Python repos
 - [x] Add CI to github_pixel_artworks
+- [x] Shared reusable workflow `cd.yml` with an optional GitHub Pages deploy job

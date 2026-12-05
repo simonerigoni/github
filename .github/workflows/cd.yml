@@ -1,0 +1,76 @@
+# Reusable CD workflow.
+# General entry point for deploy jobs. Callers turn on the targets they
+# need; today that is GitHub Pages. The caller always owns the build and
+# (for Pages) must run actions/upload-pages-artifact before this workflow
+# deploys it.
+name: CD
+
+on:
+  workflow_call:
+    inputs:
+      pages:
+        description: Deploy the Pages artifact previously uploaded by the caller
+        type: boolean
+        default: false
+      artifact-name:
+        description: Name of the Pages artifact uploaded by the caller
+        type: string
+        default: "github-pages"
+    outputs:
+      page_url:
+        description: URL of the deployed GitHub Pages site (empty if Pages was not enabled)
+        value: ${{ jobs.deploy-pages.outputs.page_url }}
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-pages:
+    name: deploy-pages
+    if: ${{ inputs.pages }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    # Serialize Pages deploys in the caller repository. Concurrency groups
+    # are repository-scoped, so a literal "pages" group covers every deploy
+    # to GitHub Pages, including from this reusable job.
+    # cancel-in-progress is false so a production deploy is never aborted
+    # by a newer run; the newer run waits instead.
+    #
+    # This belongs on the reusable job, not only on the caller: otherwise
+    # every Pages repo has to copy the same block, and a missed copy can
+    # race two deploys. Do not also set workflow- or job-level concurrency
+    # to group "pages" in the caller. In a called workflow, github.workflow
+    # is the caller's name, and a shared group between the caller workflow
+    # and this job can stall or cancel the run. Callers that also want to
+    # serialize their own build job should use a different group, for
+    # example ${{ github.workflow }}.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    # Environment protection rules and the github-pages environment are
+    # evaluated in the caller repository, not in simonerigoni/github.
+    # OIDC (id-token) is also minted in the caller's context. The calling
+    # job must grant pages: write and id-token: write; this workflow can
+    # only downgrade the permissions it receives, not elevate them.
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # configure-pages mainly exposes base_url / base_path for static site
+      # generators. It does not have to run before the caller uploads the
+      # artifact; placing it here is enough for a pre-built site. Callers
+      # whose build needs that metadata should also run configure-pages in
+      # their own build job, before generating and uploading the site.
+      - name: Setup Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: ${{ inputs.artifact-name }}

@@ -4,7 +4,10 @@
 
 ## Introduction
 
-Shared GitHub Actions workflows and Renovate config for the `simonerigoni` Python repos.
+Shared GitHub Actions workflows and Renovate config for the `simonerigoni` repos.
+The reusable CI workflow covers Python projects managed with uv. The reusable
+CD workflow is general: caller repos keep their own build, then turn on the
+deploy targets they need (today, GitHub Pages).
 
 ## Reusable CI workflow: `python-uv-ci.yml`
 
@@ -56,7 +59,7 @@ permissions:
 
 jobs:
   ci:
-    uses: simonerigoni/github/.github/workflows/python-uv-ci.yml@b40071710b2343ed80815f6ddefce8d1e32c9718 # v1.3
+    uses: simonerigoni/github/.github/workflows/python-uv-ci.yml@47b0f4c8f10652b71690ef9c8d879ef2faee47b8 # v1.4
 ```
 
 The weekly `schedule` runs every Monday at 06:00 UTC so a repo nobody has
@@ -65,10 +68,10 @@ runs do not all start at once. `cancel-in-progress` is limited to pull
 requests, so a new push to `main` or `master` does not cancel an in-flight
 run.
 
-Pin the reusable workflow to a commit SHA and keep the `# v1.3` comment.
+Pin the reusable workflow to a commit SHA and keep the `# v1.4` comment.
 Renovate (`helpers:pinGitHubActionDigests`) keeps the SHA and the version
 comment up to date. The floating `@v1` tag also works and currently points
-at the same commit as `v1.3`.
+at the same commit as `v1.4`.
 
 Inputs (all optional):
 
@@ -89,7 +92,7 @@ Example with options:
 ```yaml
 jobs:
   ci:
-    uses: simonerigoni/github/.github/workflows/python-uv-ci.yml@b40071710b2343ed80815f6ddefce8d1e32c9718 # v1.3
+    uses: simonerigoni/github/.github/workflows/python-uv-ci.yml@47b0f4c8f10652b71690ef9c8d879ef2faee47b8 # v1.4
     with:
       pyright: false
       pytest-args: "-v tests"
@@ -101,6 +104,119 @@ jobs:
 
 Each project needs `ruff`, `pyright` (if enabled) and `pytest-cov` in a dependency group,
 plus a pinned `[tool.ruff.lint] select` so ruff upgrades can't silently add rules.
+
+
+## Reusable CD workflow: `cd.yml`
+
+A general reusable deploy workflow. Jobs are gated by boolean inputs so a
+caller enables only the targets it uses. Today the only target is GitHub
+Pages; further deploy jobs can be added the same way later.
+
+The caller always owns the **build**. For Pages, that means generating the
+site (or using a pre-built `site/` tree) and running
+`actions/upload-pages-artifact` in the caller's own job. This workflow then
+configures Pages and deploys the uploaded artifact.
+
+**deploy-pages** (10-minute timeout, `ubuntu-26.04`, only when `pages: true`):
+
+1. `actions/configure-pages` (v6.0.0)
+2. `actions/deploy-pages` (v5.0.1), using the artifact name the caller uploaded
+
+`configure-pages` mainly provides `base_url` / `base_path` for static site
+generators. It does **not** have to run before the caller uploads the
+artifact, so it lives in this deploy job. If a caller's build needs that
+metadata (for example a site generator that must know the Pages base path),
+run `configure-pages` in the caller's build job as well, before generating
+and uploading the site.
+
+The job uses the `github-pages` environment and sets its URL from the deploy
+step output. Environments and their protection rules are evaluated in the
+**caller** repository, not in `simonerigoni/github`. The OIDC token used by
+`deploy-pages` is also minted in the caller's context.
+
+**Permissions:** a reusable workflow can only downgrade the `GITHUB_TOKEN`
+permissions it receives, not elevate them. The calling job must therefore
+grant `pages: write` and `id-token: write`. If those are omitted, the deploy
+job cannot request an OIDC token or publish to Pages.
+
+**Concurrency:** `deploy-pages` sets job-level `concurrency` with
+`group: pages` and `cancel-in-progress: false`, so only one Pages deploy
+runs at a time in the caller repository and an in-progress deploy is never
+cancelled. This belongs in the reusable job so every Pages repo gets the
+same guarantee. Do **not** also set workflow- or job-level concurrency to
+`group: pages` in the caller: in a called workflow, `github.workflow` is the
+caller's name, and sharing the same group between the caller workflow and
+this job can stall or cancel the run. To serialize the caller's build job as
+well, use a different group, for example `${{ github.workflow }}`.
+
+### Usage
+
+`.github/workflows/cd.yml` in a Pages repo. Pin the reusable workflow to a
+commit SHA with a `# v1.5` comment once that tag exists (it is not created
+by this change). Set the repository's Pages source to “GitHub Actions”
+before the first deploy.
+
+```yaml
+name: Continuous Delivery
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Do not use group: pages here. The reusable deploy-pages job already
+# uses that group (cancel-in-progress: false). Sharing the same group
+# between the caller workflow and the called job can stall or cancel
+# the run. To serialize the build job as well, use a different group,
+# for example ${{ github.workflow }}.
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Optional: run actions/configure-pages here if a static site
+      # generator needs base_url / base_path at build time.
+
+      - name: Upload the Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    uses: simonerigoni/github/.github/workflows/cd.yml@<sha> # v1.5
+    with:
+      pages: true
+```
+
+Inputs (all optional):
+
+| Input | Type | Default | Meaning |
+|---|---|---|---|
+| `pages` | boolean | `false` | Deploy the previously uploaded Pages artifact |
+| `artifact-name` | string | `github-pages` | Artifact name; must match the caller's `upload-pages-artifact` |
+
+Output: `page_url` is the deployed GitHub Pages URL when `pages` is true.
+
+Renovate (`helpers:pinGitHubActionDigests`) keeps the SHA and the version
+comment up to date, the same way it does for `python-uv-ci.yml`. Action
+pins inside this reusable workflow are also covered by this repository's
+Renovate GitHub Actions group; no extra Renovate config is required.
 
 ## Shared Renovate preset: `renovate-config.json`
 
@@ -127,11 +243,13 @@ own `renovate.json` `packageRules`.
 ## Versioning
 
 Callers pin a commit SHA with a version comment (currently
-`@b40071710b2343ed80815f6ddefce8d1e32c9718 # v1.3`). Renovate keeps that pin
-and comment current. `@v1` also works and now points at `v1.3`. After a
-compatible change, cut a new `v1.x` tag and move `v1` there (or cut `v2`
-for breaking changes). This `django-secret-key` input will be tagged `v1.4`
-after merge.
+`@47b0f4c8f10652b71690ef9c8d879ef2faee47b8 # v1.4` for `python-uv-ci.yml`).
+Renovate keeps that pin and comment current. `@v1` also works and now
+points at `v1.4`. After a compatible change, cut a new `v1.x` tag and move
+`v1` there (or cut `v2` for breaking changes). The reusable `cd.yml`
+workflow is not part of `v1.4`; callers should pin it after a `v1.5` tag is
+created. This repository does not create that tag as part of adding the
+workflow.
 
 ## Workflow lint
 
