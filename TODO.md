@@ -8,7 +8,7 @@ Overview of the status of the tasks of this project.
 
 ### To do
 
-- [ ] Tag `v1.5` after the reusable `cd.yml` workflow is merged, then switch Pages repos to it
+- [ ] None
 
 ### In Progress
 
@@ -22,3 +22,5 @@ Overview of the status of the tasks of this project.
 - [x] Roll out the shared CI workflow and Renovate preset to all Python repos
 - [x] Add CI to github_pixel_artworks
 - [x] Shared reusable workflow `cd.yml` with an optional GitHub Pages deploy job
+- [x] Tag `v1.5`, move `v1` there, and publish the v1.5 Release
+- [x] Switch Pages repos (`dbt_hello_world` and `my_website`) to the shared `cd.yml` at `v1.5`
