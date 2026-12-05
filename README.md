@@ -59,7 +59,7 @@ permissions:
 
 jobs:
   ci:
-    uses: simonerigoni/github/.github/workflows/python-uv-ci.yml@47b0f4c8f10652b71690ef9c8d879ef2faee47b8 # v1.4
+    uses: simonerigoni/github/.github/workflows/python-uv-ci.yml@7b7b4a8a6bfc5c676e58119d083bd1bf43a4dcb9 # v1.5
 ```
 
 The weekly `schedule` runs every Monday at 06:00 UTC so a repo nobody has
@@ -68,10 +68,10 @@ runs do not all start at once. `cancel-in-progress` is limited to pull
 requests, so a new push to `main` or `master` does not cancel an in-flight
 run.
 
-Pin the reusable workflow to a commit SHA and keep the `# v1.4` comment.
+Pin the reusable workflow to a commit SHA and keep the `# v1.5` comment.
 Renovate (`helpers:pinGitHubActionDigests`) keeps the SHA and the version
 comment up to date. The floating `@v1` tag also works and currently points
-at the same commit as `v1.4`.
+at the same commit as `v1.5`.
 
 Inputs (all optional):
 
@@ -92,7 +92,7 @@ Example with options:
 ```yaml
 jobs:
   ci:
-    uses: simonerigoni/github/.github/workflows/python-uv-ci.yml@47b0f4c8f10652b71690ef9c8d879ef2faee47b8 # v1.4
+    uses: simonerigoni/github/.github/workflows/python-uv-ci.yml@7b7b4a8a6bfc5c676e58119d083bd1bf43a4dcb9 # v1.5
     with:
       pyright: false
       pytest-args: "-v tests"
@@ -247,13 +247,11 @@ own `renovate.json` `packageRules`.
 ## Versioning
 
 Callers pin a commit SHA with a version comment (currently
-`@47b0f4c8f10652b71690ef9c8d879ef2faee47b8 # v1.4` for `python-uv-ci.yml`).
-Renovate keeps that pin and comment current. `@v1` also works and now
-points at `v1.4`. After a compatible change, cut a new `v1.x` tag and move
-`v1` there (or cut `v2` for breaking changes). The reusable `cd.yml`
-workflow is not part of `v1.4`; callers should pin it after a `v1.5` tag is
-created. This repository does not create that tag as part of adding the
-workflow.
+`@7b7b4a8a6bfc5c676e58119d083bd1bf43a4dcb9 # v1.5` for both
+`python-uv-ci.yml` and `cd.yml`). Renovate keeps that pin and comment
+current. `@v1` also works and now points at `v1.5`. After a compatible
+change, cut a new `v1.x` tag and move `v1` there (or cut `v2` for
+breaking changes).
 
 ## Workflow lint
 
