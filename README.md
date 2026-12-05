@@ -121,6 +121,7 @@ configures Pages and deploys the uploaded artifact.
 
 1. `actions/configure-pages` (v6.0.0)
 2. `actions/deploy-pages` (v5.0.1), using the artifact name the caller uploaded
+3. writes the deployed `page_url` to the job summary
 
 `configure-pages` mainly provides `base_url` / `base_path` for static site
 generators. It does **not** have to run before the caller uploads the
@@ -135,13 +136,13 @@ step output. Environments and their protection rules are evaluated in the
 `deploy-pages` is also minted in the caller's context.
 
 **Permissions:** a reusable workflow can only downgrade the `GITHUB_TOKEN`
-permissions it receives, not elevate them. The calling job must therefore
-grant `contents: read`, `pages: write` and `id-token: write`. This workflow
-declares top-level `contents: read`. If the caller omits it, GitHub treats
-contents as `none` and the run fails at startup before any job starts, with
-an error that the workflow is requesting `contents: read` but is only
-allowed `contents: none`. `pages: write` and `id-token: write` are required
-to request an OIDC token and publish to Pages.
+permissions it receives, not elevate them. The calling job must grant
+`pages: write` and `id-token: write` so the deploy can request an OIDC
+token and publish to Pages. From v1.6 this workflow no longer declares
+top-level `contents: read`, so that permission is no longer required
+from the caller. Granting `contents: read` as well is harmless. Callers
+still pinned to v1.5 must keep `contents: read` on the calling job, or
+the run fails at startup.
 
 **Concurrency:** `deploy-pages` sets job-level `concurrency` with
 `group: pages` and `cancel-in-progress: false`, so only one Pages deploy
@@ -156,8 +157,9 @@ well, use a different group, for example `${{ github.workflow }}`.
 ### Usage
 
 `.github/workflows/cd.yml` in a Pages repo. Pin the reusable workflow to a
-commit SHA and keep the `# v1.5` comment. Set the repository's Pages source
-to "GitHub Actions" before the first deploy.
+commit SHA with a `# v1.6` comment once that tag exists (it is not created
+by this change). Set the repository's Pages source to "GitHub Actions"
+before the first deploy.
 
 ```yaml
 name: Continuous Delivery
@@ -200,10 +202,9 @@ jobs:
   deploy:
     needs: build
     permissions:
-      contents: read
       pages: write
       id-token: write
-    uses: simonerigoni/github/.github/workflows/cd.yml@7b7b4a8a6bfc5c676e58119d083bd1bf43a4dcb9 # v1.5
+    uses: simonerigoni/github/.github/workflows/cd.yml@<sha> # v1.6
     with:
       pages: true
 ```
@@ -216,6 +217,7 @@ Inputs (all optional):
 | `artifact-name` | string | `github-pages` | Artifact name; must match the caller's `upload-pages-artifact` |
 
 Output: `page_url` is the deployed GitHub Pages URL when `pages` is true.
+The same URL is also written to the deploy job's summary.
 
 Renovate (`helpers:pinGitHubActionDigests`) keeps the SHA and the version
 comment up to date, the same way it does for `python-uv-ci.yml`. Action
@@ -251,14 +253,53 @@ Callers pin a commit SHA with a version comment (currently
 `python-uv-ci.yml` and `cd.yml`). Renovate keeps that pin and comment
 current. `@v1` also works and now points at `v1.5`. After a compatible
 change, cut a new `v1.x` tag and move `v1` there (or cut `v2` for
-breaking changes).
+breaking changes). The reusable workflow-lint entry point and the
+`page_url` job summary in `cd.yml` are not part of `v1.5`; callers should
+pin them after a `v1.6` tag is created. This repository does not create
+that tag as part of adding them.
 
 ## Workflow lint
 
-This repository's own `workflow-lint.yml` runs actionlint 1.7.12 and zizmor on
-`ubuntu-26.04`. A repo-local `.github/actionlint.yaml` lists the `ubuntu-26.04`
-and `ubuntu-26.04-arm` labels, because actionlint 1.7.12 does not know them yet
-([rhysd/actionlint#682](https://github.com/rhysd/actionlint/issues/682)).
+`workflow-lint.yml` runs actionlint 1.7.12 and zizmor on `ubuntu-26.04`.
+This repository runs it on push, pull request and `workflow_dispatch`. Other
+repos can call the same workflow. The calling job must grant `contents: read`.
+
+If the caller has a `.github/actionlint.yaml`, actionlint uses it. Otherwise
+the job writes a temporary config that lists the `ubuntu-26.04` and
+`ubuntu-26.04-arm` labels, because actionlint 1.7.12 does not know them yet
+([rhysd/actionlint#682](https://github.com/rhysd/actionlint/issues/682)). This
+repository keeps its own `.github/actionlint.yaml` with those labels.
+
+Job-level concurrency uses the group
+`${{ github.workflow }}-${{ github.ref }}-workflow-lint`, so it does not
+collide with a caller that already uses `${{ github.workflow }}-${{ github.ref }}`.
+
+`.github/workflows/workflow-lint.yml` in a project repo. Pin the reusable
+workflow to a commit SHA with a `# v1.6` comment once that tag exists (it is
+not created by this change).
+
+```yaml
+name: Workflow lint
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    uses: simonerigoni/github/.github/workflows/workflow-lint.yml@<sha> # v1.6
+    permissions:
+      contents: read
+```
 
 ## List of activities
 

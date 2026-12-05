@@ -1,4 +1,6 @@
-# Lint GitHub Actions workflows in this repository with actionlint and zizmor.
+# Lint GitHub Actions workflows with actionlint and zizmor.
+# This repository runs the workflow on push, pull request and workflow_dispatch.
+# Other repos can call the same file via workflow_call.
 name: Workflow lint
 
 on:
@@ -6,11 +8,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
+# Concurrency lives on the job, not the workflow. A workflow-level group
+# of ${{ github.workflow }}-${{ github.ref }} would collide with a caller
+# that uses the same group, because github.workflow is the caller's name.
 permissions:
   contents: read
 
@@ -19,6 +21,9 @@ jobs:
     name: lint
     runs-on: ubuntu-26.04
     timeout-minutes: 10
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-workflow-lint
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read
     steps:
@@ -41,8 +46,23 @@ jobs:
           install -m 0755 actionlint /usr/local/bin/actionlint
           actionlint -version
 
+      # actionlint 1.7.12 does not know ubuntu-26.04. This repo keeps a
+      # .github/actionlint.yaml for that. Callers without one get a temporary
+      # config with the same labels, so the lint does not fail on the runner.
       - name: Run actionlint
-        run: actionlint -color
+        run: |
+          set -euo pipefail
+          if [[ -f .github/actionlint.yaml ]]; then
+            actionlint -color
+          else
+            printf '%s\n' \
+              'self-hosted-runner:' \
+              '  labels:' \
+              '    - ubuntu-26.04' \
+              '    - ubuntu-26.04-arm' \
+              > "${RUNNER_TEMP}/actionlint.yaml"
+            actionlint -color -config-file "${RUNNER_TEMP}/actionlint.yaml"
+          fi
 
       - name: Run zizmor
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2

@@ -8,7 +8,7 @@ Overview of the status of the tasks of this project.
 
 ### To do
 
-- [ ] None
+- [ ] Tag `v1.6` after the reusable workflow-lint and `page_url` summary are merged, then switch callers that want them
 
 ### In Progress
 
