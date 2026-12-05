@@ -136,8 +136,12 @@ step output. Environments and their protection rules are evaluated in the
 
 **Permissions:** a reusable workflow can only downgrade the `GITHUB_TOKEN`
 permissions it receives, not elevate them. The calling job must therefore
-grant `pages: write` and `id-token: write`. If those are omitted, the deploy
-job cannot request an OIDC token or publish to Pages.
+grant `contents: read`, `pages: write` and `id-token: write`. This workflow
+declares top-level `contents: read`. If the caller omits it, GitHub treats
+contents as `none` and the run fails at startup before any job starts, with
+an error that the workflow is requesting `contents: read` but is only
+allowed `contents: none`. `pages: write` and `id-token: write` are required
+to request an OIDC token and publish to Pages.
 
 **Concurrency:** `deploy-pages` sets job-level `concurrency` with
 `group: pages` and `cancel-in-progress: false`, so only one Pages deploy
@@ -152,9 +156,8 @@ well, use a different group, for example `${{ github.workflow }}`.
 ### Usage
 
 `.github/workflows/cd.yml` in a Pages repo. Pin the reusable workflow to a
-commit SHA with a `# v1.5` comment once that tag exists (it is not created
-by this change). Set the repository's Pages source to “GitHub Actions”
-before the first deploy.
+commit SHA and keep the `# v1.5` comment. Set the repository's Pages source
+to "GitHub Actions" before the first deploy.
 
 ```yaml
 name: Continuous Delivery
@@ -197,9 +200,10 @@ jobs:
   deploy:
     needs: build
     permissions:
+      contents: read
       pages: write
       id-token: write
-    uses: simonerigoni/github/.github/workflows/cd.yml@<sha> # v1.5
+    uses: simonerigoni/github/.github/workflows/cd.yml@7b7b4a8a6bfc5c676e58119d083bd1bf43a4dcb9 # v1.5
     with:
       pages: true
 ```
