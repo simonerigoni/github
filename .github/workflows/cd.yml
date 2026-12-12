@@ -3,7 +3,7 @@
 # need; today that is GitHub Pages. The caller always owns the build and
 # (for Pages) must run actions/upload-pages-artifact before this workflow
 # deploys it.
-name: CD
+name: Continuous Delivery
 
 on:
   workflow_call:
