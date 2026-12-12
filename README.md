@@ -83,6 +83,7 @@ Inputs (all optional):
 | `pip-audit` | boolean | `true` | Audit locked dependencies with pip-audit |
 | `pip-audit-ignore` | string | `""` | Space- or comma-separated vulnerability IDs to ignore (for example `GHSA-xxxx` or `CVE-2024-xxxx`) |
 | `django-secret-key` | string | `""` | Optional Django `SECRET_KEY` for pytest (test-only dummy; do not pass a production key) |
+| `env-vars` | string | `""` | Optional extra environment variables for the checks job, as `KEY=VALUE` lines (see below) |
 
 Secrets (optional): `QUANDL_API_KEY` is exposed to the pytest step. Pass it with
 `secrets: { QUANDL_API_KEY: ${{ secrets.QUANDL_API_KEY }} }` (or `secrets: inherit`).
@@ -100,6 +101,28 @@ jobs:
       django-secret-key: django-insecure-ci-only
     secrets:
       QUANDL_API_KEY: ${{ secrets.QUANDL_API_KEY }}
+```
+
+**Extra environment variables (`env-vars`, from v1.7):** a caller whose code reads
+settings from the environment can pass them as `KEY=VALUE` lines. A step right
+after checkout adds them to the checks job, so every later step of that job sees
+them: `uv lock`, `uv sync`, ruff, pyright and pytest. The pip-audit job is not
+affected. Blank lines and comment lines (a `#` as the first non-blank character)
+are ignored, the name must be made of letters, digits and underscores and not
+start with a digit, and everything after the first `=` is the value, spaces
+included. A line that is not `KEY=VALUE`, or a reserved name (`ENV`, `GITHUB_*`,
+`RUNNER_*`), fails the job with the line number. Use it for non-secret values
+only: inputs are visible in the workflow files and the logs. For a secret, use a
+named secret such as `QUANDL_API_KEY`.
+
+```yaml
+jobs:
+  ci:
+    uses: simonerigoni/github/.github/workflows/python-uv-ci.yml@<sha> # v1.7
+    with:
+      env-vars: |
+        SHOP_DB_USER=shop
+        SHOP_DB_PASSWORD=shop
 ```
 
 Each project needs `ruff`, `pyright` (if enabled) and `pytest-cov` in a dependency group,
@@ -256,7 +279,10 @@ change, cut a new `v1.x` tag and move `v1` there (or cut `v2` for
 breaking changes). The reusable workflow-lint entry point and the
 `page_url` job summary in `cd.yml` are not part of `v1.5`; callers should
 pin them after a `v1.6` tag is created. This repository does not create
-that tag as part of adding them.
+that tag as part of adding them. The optional `env-vars` input of
+`python-uv-ci.yml` is likewise not part of `v1.6`; callers should pin it after a
+`v1.7` tag is created. This repository does not create that tag as part of
+adding it.
 
 ## Workflow lint
 
