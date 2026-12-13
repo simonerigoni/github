@@ -42,6 +42,13 @@ on:
           are unchanged.
         type: string
         default: ""
+      coverage-file:
+        description: >
+          Path of the markdown coverage report written by pytest and added to
+          the run summary. Defaults to COVERAGE.md so callers that omit it are
+          unchanged.
+        type: string
+        default: "COVERAGE.md"
     secrets:
       QUANDL_API_KEY:
         description: Optional API key exposed to the test step (data_dashboard_project)
@@ -153,18 +160,22 @@ jobs:
           QUANDL_API_KEY: ${{ secrets.QUANDL_API_KEY }}
           DJANGO_SECRET_KEY: ${{ inputs.django-secret-key }}
           PYTEST_ARGS: ${{ inputs.pytest-args }}
+          # The input goes through env, never straight into the script.
+          COVERAGE_FILE: ${{ inputs.coverage-file }}
         run: |
           # Split caller-provided pytest args on whitespace (default: -v --durations=0).
           read -r -a extra <<< "${PYTEST_ARGS}"
-          uv run pytest "${extra[@]}" --cov --cov-report=term --cov-report=markdown:COVERAGE.md
+          uv run pytest "${extra[@]}" --cov --cov-report=term "--cov-report=markdown:${COVERAGE_FILE}"
 
       - name: Coverage summary
-        if: ${{ !cancelled() && inputs.pytest && hashFiles('COVERAGE.md') != '' }}
+        if: ${{ !cancelled() && inputs.pytest && hashFiles(inputs.coverage-file) != '' }}
+        env:
+          COVERAGE_FILE: ${{ inputs.coverage-file }}
         run: |
           {
             echo "## Coverage"
             echo
-            cat COVERAGE.md
+            cat "$COVERAGE_FILE"
           } >> "$GITHUB_STEP_SUMMARY"
 
   pip-audit:
