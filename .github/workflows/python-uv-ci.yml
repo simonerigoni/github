@@ -161,21 +161,21 @@ jobs:
           DJANGO_SECRET_KEY: ${{ inputs.django-secret-key }}
           PYTEST_ARGS: ${{ inputs.pytest-args }}
           # The input goes through env, never straight into the script.
-          COVERAGE_FILE: ${{ inputs.coverage-file }}
+          COVERAGE_REPORT_PATH: ${{ inputs.coverage-file }}
         run: |
           # Split caller-provided pytest args on whitespace (default: -v --durations=0).
           read -r -a extra <<< "${PYTEST_ARGS}"
-          uv run pytest "${extra[@]}" --cov --cov-report=term "--cov-report=markdown:${COVERAGE_FILE}"
+          uv run pytest "${extra[@]}" --cov --cov-report=term "--cov-report=markdown:${COVERAGE_REPORT_PATH}"
 
       - name: Coverage summary
         if: ${{ !cancelled() && inputs.pytest && hashFiles(inputs.coverage-file) != '' }}
         env:
-          COVERAGE_FILE: ${{ inputs.coverage-file }}
+          COVERAGE_REPORT_PATH: ${{ inputs.coverage-file }}
         run: |
           {
             echo "## Coverage"
             echo
-            cat "$COVERAGE_FILE"
+            cat "$COVERAGE_REPORT_PATH"
           } >> "$GITHUB_STEP_SUMMARY"
 
   pip-audit:
