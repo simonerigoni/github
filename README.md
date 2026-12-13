@@ -84,6 +84,7 @@ Inputs (all optional):
 | `pip-audit-ignore` | string | `""` | Space- or comma-separated vulnerability IDs to ignore (for example `GHSA-xxxx` or `CVE-2024-xxxx`) |
 | `django-secret-key` | string | `""` | Optional Django `SECRET_KEY` for pytest (test-only dummy; do not pass a production key) |
 | `env-vars` | string | `""` | Optional extra environment variables for the checks job, as `KEY=VALUE` lines (see below) |
+| `coverage-file` | string | `COVERAGE.md` | Path of the markdown coverage report written by pytest and added to the run summary (from v1.8) |
 
 Secrets (optional): `QUANDL_API_KEY` is exposed to the pytest step. Pass it with
 `secrets: { QUANDL_API_KEY: ${{ secrets.QUANDL_API_KEY }} }` (or `secrets: inherit`).
@@ -124,6 +125,21 @@ jobs:
         SHOP_DB_USER=shop
         SHOP_DB_PASSWORD=shop
 ```
+
+**Coverage report path (`coverage-file`, from v1.8):** by default pytest writes the
+markdown coverage report to `COVERAGE.md` in the repository root, and the
+"Coverage summary" step adds that file to the run summary. A caller that keeps
+the report elsewhere, for example `tests/COVERAGE.md`, can pass that path:
+
+```yaml
+jobs:
+  ci:
+    uses: simonerigoni/github/.github/workflows/python-uv-ci.yml@<sha> # v1.8
+    with:
+      coverage-file: tests/COVERAGE.md
+```
+
+Callers that omit it behave exactly as before.
 
 Each project needs `ruff`, `pyright` (if enabled) and `pytest-cov` in a dependency group,
 plus a pinned `[tool.ruff.lint] select` so ruff upgrades can't silently add rules.
@@ -282,7 +298,9 @@ pin them after a `v1.6` tag is created. This repository does not create
 that tag as part of adding them. The optional `env-vars` input of
 `python-uv-ci.yml` is likewise not part of `v1.6`; callers should pin it after a
 `v1.7` tag is created. This repository does not create that tag as part of
-adding it.
+adding it. The optional `coverage-file` input of
+`python-uv-ci.yml` is likewise not part of `v1.7`; callers should pin it after a
+`v1.8` tag is created.
 
 ## Workflow lint
 
