@@ -1,0 +1,53 @@
+# Reusable CI for linting SQL files with SQLFluff in repos without a root uv project.
+name: SQLFluff CI
+
+on:
+  workflow_call:
+    inputs:
+      paths:
+        description: >
+          Space-separated paths passed to sqlfluff lint. Defaults to . so
+          callers that omit it lint the repository root.
+        type: string
+        default: "."
+      sqlfluff-version:
+        description: Pinned SQLFluff version installed with uvx
+        type: string
+        default: "4.6.1"
+
+permissions:
+  contents: read
+
+jobs:
+  sqlfluff:
+    name: sqlfluff
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    # Job-level concurrency with a unique suffix per callee job so it does not
+    # collide with a caller workflow group.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-sqlfluff
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: SQLFluff lint
+        env:
+          SQLFLUFF_VERSION: ${{ inputs.sqlfluff-version }}
+          SQLFLUFF_PATHS: ${{ inputs.paths }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$SQLFLUFF_VERSION" =~ ^[A-Za-z0-9._+-]+$ ]]; then
+            echo "::error::Invalid sqlfluff-version: ${SQLFLUFF_VERSION}"
+            exit 1
+          fi
+          read -r -a paths <<< "${SQLFLUFF_PATHS}"
+          uvx --from "sqlfluff==${SQLFLUFF_VERSION}" sqlfluff lint "${paths[@]}"
