@@ -5,7 +5,7 @@
 ## Introduction
 
 Shared GitHub Actions workflows and Renovate config for the `simonerigoni` repos.
-The reusable CI workflow covers Python projects managed with uv. The reusable
+The reusable CI workflows cover Python projects managed with uv (`python-uv-ci.yml`) and standalone SQL linting (`sqlfluff-ci.yml`). The reusable
 CD workflow is general: caller repos keep their own build, then turn on the
 deploy targets they need (today, GitHub Pages).
 
@@ -20,10 +20,11 @@ Two jobs on `ubuntu-26.04` with a read-only token:
 3. `uv lock --locked` (lock file is up to date)
 4. `uv sync --locked --all-groups`
 5. `ruff check` (GitHub annotations) and `ruff format --check`
-6. `pyright` (optional)
-7. `pytest` with coverage; the markdown coverage report is added to the run summary
+6. `sqlfluff lint` (optional)
+7. `pyright` (optional)
+8. `pytest` with coverage; the markdown coverage report is added to the run summary
 
-Steps 5–7 all run even if an earlier check fails, so one run shows every problem.
+Steps 5–8 all run even if an earlier check fails, so one run shows every problem.
 The job sets `ENV=github`.
 
 **pip-audit** (15-minute timeout, on by default): exports the locked dependencies
@@ -85,6 +86,8 @@ Inputs (all optional):
 | `django-secret-key` | string | `""` | Optional Django `SECRET_KEY` for pytest (test-only dummy; do not pass a production key) |
 | `env-vars` | string | `""` | Optional extra environment variables for the checks job, as `KEY=VALUE` lines (see below) |
 | `coverage-file` | string | `COVERAGE.md` | Path of the markdown coverage report written by pytest and added to the run summary (from v1.8) |
+| `sqlfluff` | boolean | `false` | Run `uv run sqlfluff lint` |
+| `sqlfluff-paths` | string | `.` | Space-separated paths passed to `sqlfluff lint` when `sqlfluff` is true |
 
 Secrets (optional): `QUANDL_API_KEY` is exposed to the pytest step. Pass it with
 `secrets: { QUANDL_API_KEY: ${{ secrets.QUANDL_API_KEY }} }` (or `secrets: inherit`).
@@ -144,6 +147,47 @@ Callers that omit it behave exactly as before.
 Each project needs `ruff`, `pyright` (if enabled) and `pytest-cov` in a dependency group,
 plus a pinned `[tool.ruff.lint] select` so ruff upgrades can't silently add rules.
 
+
+## Reusable SQL CI workflow: `sqlfluff-ci.yml`
+
+One job (`sqlfluff`) on `ubuntu-26.04` with a 15-minute timeout and a read-only
+token, for repos that contain SQL files without a root `uv` project:
+
+1. checks out the repo (`persist-credentials: false`)
+2. installs uv (`astral-sh/setup-uv`)
+3. runs `uvx --from "sqlfluff==<version>" sqlfluff lint <paths>`
+
+### Usage
+
+`.github/workflows/ci.yml` in a repo without a root `uv` project:
+
+```yaml
+name: Continuous Integration
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: simonerigoni/github/.github/workflows/sqlfluff-ci.yml@<sha> # v1.9
+```
+
+Inputs (all optional):
+
+| Input | Type | Default | Meaning |
+|---|---|---|---|
+| `paths` | string | `.` | Space-separated paths passed to `sqlfluff lint` |
+| `sqlfluff-version` | string | `4.6.1` | Pinned SQLFluff version installed with `uvx` |
 
 ## Reusable CD workflow: `cd.yml`
 

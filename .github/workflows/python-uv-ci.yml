@@ -49,6 +49,17 @@ on:
           unchanged.
         type: string
         default: "COVERAGE.md"
+      sqlfluff:
+        description: Run sqlfluff lint
+        type: boolean
+        default: false
+      sqlfluff-paths:
+        description: >
+          Space-separated paths passed to sqlfluff lint when sqlfluff is true
+          (for example dbt_project). Defaults to . so callers that omit it lint
+          the repository root.
+        type: string
+        default: "."
     secrets:
       QUANDL_API_KEY:
         description: Optional API key exposed to the test step (data_dashboard_project)
@@ -149,6 +160,21 @@ jobs:
       - name: Ruff format
         if: ${{ !cancelled() && steps.sync.outcome == 'success' }}
         run: uv run ruff format --check --diff .
+
+      - name: SQLFluff lint
+        if: ${{ !cancelled() && steps.sync.outcome == 'success' && inputs.sqlfluff }}
+        env:
+          SQLFLUFF_PATHS: ${{ inputs.sqlfluff-paths }}
+        run: |
+          set -euo pipefail
+          # Split caller-provided paths on whitespace (default: .).
+          read -r -a paths <<< "${SQLFLUFF_PATHS}"
+          for p in "${paths[@]}"; do
+            if [[ -f "${p}/dbt_project.yml" && -f "${p}/packages.yml" ]]; then
+              uv run --no-sync dbt deps --project-dir "$p" --profiles-dir "$p"
+            fi
+          done
+          uv run --no-sync sqlfluff lint "${paths[@]}"
 
       - name: Pyright
         if: ${{ !cancelled() && steps.sync.outcome == 'success' && inputs.pyright }}
