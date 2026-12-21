@@ -166,9 +166,15 @@ jobs:
         env:
           SQLFLUFF_PATHS: ${{ inputs.sqlfluff-paths }}
         run: |
+          set -euo pipefail
           # Split caller-provided paths on whitespace (default: .).
           read -r -a paths <<< "${SQLFLUFF_PATHS}"
-          uv run sqlfluff lint "${paths[@]}"
+          for p in "${paths[@]}"; do
+            if [[ -f "${p}/dbt_project.yml" && -f "${p}/packages.yml" ]]; then
+              uv run --no-sync dbt deps --project-dir "$p" --profiles-dir "$p"
+            fi
+          done
+          uv run --no-sync sqlfluff lint "${paths[@]}"
 
       - name: Pyright
         if: ${{ !cancelled() && steps.sync.outcome == 'success' && inputs.pyright }}
