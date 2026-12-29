@@ -147,7 +147,6 @@ Callers that omit it behave exactly as before.
 Each project needs `ruff`, `pyright` (if enabled) and `pytest-cov` in a dependency group,
 plus a pinned `[tool.ruff.lint] select` so ruff upgrades can't silently add rules.
 
-
 ## Reusable SQL CI workflow: `sqlfluff-ci.yml`
 
 One job (`sqlfluff`) on `ubuntu-26.04` with a 15-minute timeout and a read-only
